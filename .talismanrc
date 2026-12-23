@@ -1,0 +1,2 @@
+# Checksum-pinned allowlist for verified non-secret files (populated by Talisman if needed)
+fileignoreconfig: []

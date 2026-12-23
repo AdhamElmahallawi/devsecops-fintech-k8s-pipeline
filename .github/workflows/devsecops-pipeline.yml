@@ -1,0 +1,94 @@
+name: DevSecOps Security Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  secret-scan:
+    name: 1. Secret Scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  unit-tests:
+    name: 2. Unit Tests & Coverage (Pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r app/requirements.txt
+      - run: pytest --cov=app --cov-fail-under=80 -v
+
+  sast-semgrep:
+    name: 3. SAST (Semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --config auto --error app/
+
+  policy-as-code:
+    name: 4. Policy-as-Code (OPA Conftest & Kubesec)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conftest - Dockerfile Policy
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/project"             openpolicyagent/conftest test --policy policies/docker-security.rego Dockerfile
+      - name: Conftest - Kubernetes Security Policy
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/project"             openpolicyagent/conftest test --policy policies/k8s-security.rego k8s/deployment.yaml
+      - name: Kubesec - Kubernetes Manifest Risk Score
+        run: |
+          score=$(docker run --rm -i kubesec/kubesec:v2 scan /dev/stdin < k8s/deployment.yaml | jq '.[0].score')
+          echo "Kubesec score: $score"
+          if [ "$score" -le 1 ]; then
+            echo "Kubesec scan failed: score ($score) <= 1"
+            exit 1
+          fi
+
+  build-trivy-dast:
+    name: 5. Container Build, Trivy CVE Scan & OWASP ZAP DAST
+    needs: [secret-scan, unit-tests, sast-semgrep, policy-as-code]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Hardened Docker Image
+        run: docker build -t payments-api:${{ github.sha }} .
+      - name: Trivy Container Image Scan (Fail on CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: payments-api:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL
+      - name: Start Container for Isolated DAST
+        run: |
+          docker run -d --name payments-dast -p 8080:8080 --read-only --tmpfs /tmp payments-api:${{ github.sha }}
+          sleep 3
+          curl -fsS http://127.0.0.1:8080/health
+      - name: OWASP ZAP Baseline DAST Scan
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: http://127.0.0.1:8080/health
+          fail_action: true
+      - name: Stop DAST Container
+        if: always()
+        run: docker rm -f payments-dast || true

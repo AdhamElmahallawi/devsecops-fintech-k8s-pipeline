@@ -1,0 +1,10 @@
+- rule: Shell Spawned in Payments Prod Namespace
+  desc: Detect interactive shell execution inside any container in payments-prod
+  condition: >
+    spawned_process and container and k8s.ns.name = "payments-prod"
+    and proc.name in (bash, sh, dash, zsh, ash)
+  output: >
+    Interactive shell spawned in payments-prod
+    (user=%user.name pod=%k8s.pod.name container=%container.name cmd=%proc.cmdline)
+  priority: CRITICAL
+  tags: [container, shell, pci_dss, payments]

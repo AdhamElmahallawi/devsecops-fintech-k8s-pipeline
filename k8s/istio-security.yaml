@@ -1,0 +1,46 @@
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: payments-prod
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: payments-gateway
+  namespace: payments-prod
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: payments-api-vs
+  namespace: payments-prod
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - payments-gateway
+  http:
+    - match:
+        - uri:
+            exact: /health
+        - uri:
+            exact: /api/v1/validate-transaction
+      route:
+        - destination:
+            host: payments-api-svc
+            port:
+              number: 80
