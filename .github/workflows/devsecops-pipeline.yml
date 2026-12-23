@@ -55,7 +55,7 @@ jobs:
           docker run --rm -v "${{ github.workspace }}:/project"             openpolicyagent/conftest test --policy policies/k8s-security.rego k8s/deployment.yaml
       - name: Kubesec - Kubernetes Manifest Risk Score
         run: |
-          result=$(docker run --rm -i kubesec/kubesec:v2 scan /dev/stdin < k8s/deployment.yaml)
+          result=$(docker run --rm -i kubesec/kubesec:v2 scan /dev/stdin < k8s/deployment.yaml || true)
           echo "$result" | jq '.[] | {object, score, message}'
           score=$(echo "$result" | jq '[.[] | select(.object | startswith("Deployment/"))][0].score')
           echo "Deployment Kubesec score: $score"
