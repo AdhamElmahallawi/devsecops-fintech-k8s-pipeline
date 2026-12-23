@@ -55,13 +55,14 @@ jobs:
           docker run --rm -v "${{ github.workspace }}:/project"             openpolicyagent/conftest test --policy policies/k8s-security.rego k8s/deployment.yaml
       - name: Kubesec - Kubernetes Manifest Risk Score
         run: |
-          score=$(docker run --rm -i kubesec/kubesec:v2 scan /dev/stdin < k8s/deployment.yaml | jq '.[0].score')
-          echo "Kubesec score: $score"
+          result=$(docker run --rm -i kubesec/kubesec:v2 scan /dev/stdin < k8s/deployment.yaml)
+          echo "$result" | jq '.[] | {object, score, message}'
+          score=$(echo "$result" | jq '[.[] | select(.object | startswith("Deployment/"))][0].score')
+          echo "Deployment Kubesec score: $score"
           if [ "$score" -le 1 ]; then
             echo "Kubesec scan failed: score ($score) <= 1"
             exit 1
           fi
-
   build-trivy-dast:
     name: 5. Container Build, Trivy CVE Scan & OWASP ZAP DAST
     needs: [secret-scan, unit-tests, sast-semgrep, policy-as-code]
