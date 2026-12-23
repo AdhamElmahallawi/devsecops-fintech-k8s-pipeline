@@ -72,7 +72,7 @@ jobs:
       - name: Build Hardened Docker Image
         run: docker build -t payments-api:${{ github.sha }} .
       - name: Trivy Container Image Scan (Fail on CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.35.0
         with:
           image-ref: payments-api:${{ github.sha }}
           format: table
@@ -86,7 +86,7 @@ jobs:
           sleep 3
           curl -fsS http://127.0.0.1:8080/health
       - name: OWASP ZAP Baseline DAST Scan
-        uses: zaproxy/action-baseline@v0.12.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: http://127.0.0.1:8080/health
           fail_action: true
