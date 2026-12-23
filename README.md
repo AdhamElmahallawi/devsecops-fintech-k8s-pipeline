@@ -1,3 +1,4 @@
+https://github.com/AdhamElmahallawi/devsecops-fintech-k8s-pipeline/actions/workflows/devsecops-pipeline.yml/badge.svg
 # Cloud-Native Payment Microservice — Automated DevSecOps & Compliance Pipeline
 
 An end-to-end **DevSecOps** reference architecture for a containerized payment-validation microservice (`Flask` + `Kubernetes` + `Istio` + `HashiCorp Vault` + `Falco`), automating shift-left security gates in **GitHub Actions** and mapping every technical control directly to **PCI DSS v4.0.1** and **SOC 2 Trust Services Criteria**.
